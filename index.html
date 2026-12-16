@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    name="description"
+    content="Cardápio Digital Interativo — Confira nossos burgers artesanais, combos, porções e bebidas direto no celular."
+  />
+  <title>Cardápio Digital</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- SDKs do Firebase (usados automaticamente apenas se SISTEMA_CONFIG.modo === 'firebase') -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
+
+  <script src="js/config.js" defer></script>
+  <script src="js/storage-service.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <!-- ================= TOPO: IDENTIDADE DA MARCA ================= -->
+  <header class="store-header">
+    <div class="container header-inner">
+      <div class="brand-row">
+        <div class="brand-logo" id="brand-logo" aria-hidden="true">BU</div>
+        <div class="brand-info">
+          <div class="brand-title-line">
+            <h1 id="store-name">Carregando...</h1>
+            <span class="status-badge" id="status-badge">
+              <span class="status-dot"></span>
+              <span id="status-text">Verificando...</span>
+            </span>
+          </div>
+          <p class="brand-tagline" id="store-tagline"></p>
+        </div>
+      </div>
+
+      <div class="store-meta">
+        <p class="store-hours" id="store-hours"></p>
+
+        <div class="quick-links">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="chip-link" id="link-mapa">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
+            <span id="store-address">Ver no mapa</span>
+          </a>
+
+          <a href="#" target="_blank" rel="noopener noreferrer" class="chip-link" id="link-instagram">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+            Instagram
+          </a>
+
+          <a href="#" target="_blank" rel="noopener noreferrer" class="chip-link chip-whatsapp" id="link-whatsapp">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.8 14.07c-.24.69-1.41 1.31-1.95 1.39-.5.08-1.13.11-1.83-.11-.42-.13-.96-.31-1.66-.61-2.92-1.26-4.82-4.2-4.96-4.4-.15-.19-1.19-1.58-1.19-3.02 0-1.43.75-2.14 1.02-2.43.27-.29.58-.36.78-.36h.56c.18 0 .42-.07.66.5.24.58.83 2.02.9 2.17.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.26 1.64 2.04 1.13 1.01 2.08 1.32 2.37 1.47.29.15.46.12.63-.07.17-.19.73-.85.93-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.39z"/></svg>
+            WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= BARRA FIXA: BUSCA + CATEGORIAS ================= -->
+  <div class="sticky-controls">
+    <div class="container">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input
+          type="search"
+          id="search-input"
+          placeholder="Buscar lanche ou ingrediente (ex.: bacon, cheddar, frango)..."
+          autocomplete="off"
+          aria-label="Buscar lanche ou ingrediente"
+        />
+        <button type="button" class="clear-search" id="clear-search" aria-label="Limpar busca" hidden>
+          &times;
+        </button>
+      </div>
+
+      <nav class="category-tabs" id="category-tabs" aria-label="Categorias do cardápio"></nav>
+    </div>
+  </div>
+
+  <!-- ================= CONTEÚDO PRINCIPAL ================= -->
+  <main class="container main-content">
+    <div class="consult-banner">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>
+      <p>
+        Toque em qualquer item para ver ingredientes e <strong>simular adicionais</strong>.
+        Para pedir, chame o garçom, vá ao balcão ou clique no WhatsApp acima.
+      </p>
+    </div>
+
+    <div id="menu-container"></div>
+
+    <div class="empty-state" id="empty-state" hidden>
+      <h3>Nenhum item encontrado</h3>
+      <p>Não encontramos nenhum item com "<strong id="empty-term"></strong>".</p>
+      <button type="button" class="btn-reset" id="btn-reset-search">Ver todo o cardápio</button>
+    </div>
+  </main>
+
+  <!-- ================= RODAPÉ ================= -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>Preços e disponibilidade atualizados em tempo real pelo estabelecimento.</p>
+      <p class="aurora-credit">
+        Cardápio Digital desenvolvido por <strong>AURORA Estúdio Digital</strong>
+      </p>
+    </div>
+  </footer>
+
+  <!-- ================= MODAL: DETALHES + SIMULADOR DE ADICIONAIS ================= -->
+  <div class="modal-overlay" id="item-modal" aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button type="button" class="modal-close" id="modal-close" aria-label="Fechar detalhes">
+        &times;
+      </button>
+
+      <div class="modal-media">
+        <img id="modal-img" src="" alt="" />
+        <div class="modal-badges" id="modal-badges"></div>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-header-info">
+          <h2 id="modal-title"></h2>
+          <span class="modal-base-price" id="modal-base-price"></span>
+        </div>
+        <p class="modal-short-desc" id="modal-desc"></p>
+
+        <div class="modal-block">
+          <h3>O que vai neste item</h3>
+          <ul class="ingredients-list" id="modal-ingredients"></ul>
+        </div>
+
+        <div class="modal-block" id="modal-extras-section">
+          <div class="extras-header">
+            <h3>Simular adicionais</h3>
+            <span>Opcional • Soma automática</span>
+          </div>
+          <div class="extras-list" id="modal-extras"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="total-summary">
+          <span id="modal-total-label">Valor estimado deste item</span>
+          <strong id="modal-total-price">R$ 0,00</strong>
+        </div>
+        <p class="modal-consult-note">
+          Simulação para facilitar sua escolha — informe ao garçom ou no balcão.
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

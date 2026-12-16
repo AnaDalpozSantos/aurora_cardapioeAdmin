@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Painel Administrativo — Gestão do Cardápio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/admin.css" />
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
+
+  <script src="js/config.js" defer></script>
+  <script src="js/storage-service.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body>
+  <!-- ================= TELA 1: LOGIN E RECUPERAÇÃO DE SENHA ================= -->
+  <section class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-badge">Área Exclusiva do Lojista</span>
+        <h1 id="auth-store-title">Painel do Cardápio</h1>
+        <p>Entre com seu e-mail e senha para gerenciar preços, itens e disponibilidade.</p>
+      </div>
+
+      <!-- Caixa informativa visível apenas no modo demonstração -->
+      <div class="demo-credentials-box" id="demo-credentials-box" hidden>
+        <strong>Acesso rápido (Demonstração AURORA):</strong>
+        <span>E-mail: <code id="demo-email-hint"></code></span>
+        <span>Senha: <code id="demo-pass-hint"></code></span>
+        <button type="button" class="btn-fill-demo" id="btn-fill-demo">
+          Preencher dados de teste
+        </button>
+      </div>
+
+      <!-- Formulário de Login -->
+      <form id="login-form" class="auth-form">
+        <div class="field">
+          <label for="login-email">E-mail de acesso</label>
+          <input
+            type="email"
+            id="login-email"
+            placeholder="seuemail@exemplo.com"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="login-password">Senha</label>
+          <input
+            type="password"
+            id="login-password"
+            placeholder="••••••••"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Entrar no Painel
+        </button>
+
+        <button type="button" class="link-btn" id="btn-open-recovery">
+          Esqueci minha senha
+        </button>
+      </form>
+
+      <!-- Formulário de Recuperação de Senha -->
+      <form id="recovery-form" class="auth-form" hidden>
+        <div class="field">
+          <label for="recovery-email">E-mail cadastrado</label>
+          <input
+            type="email"
+            id="recovery-email"
+            placeholder="Digite seu e-mail para redefinir a senha"
+            required
+          />
+          <small class="field-hint">
+            Enviaremos instruções de redefinição diretamente para o seu e-mail.
+          </small>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Enviar link de recuperação
+        </button>
+
+        <button type="button" class="link-btn" id="btn-back-login">
+          &larr; Voltar para o login
+        </button>
+      </form>
+
+      <p class="auth-message" id="auth-message" aria-live="polite"></p>
+      <p class="powered-by">Tecnologia <strong>AURORA Estúdio Digital</strong></p>
+    </div>
+  </section>
+
+  <!-- ================= TELA 2: PAINEL DE GESTÃO (AUTENTICADO) ================= -->
+  <div class="admin-app" id="admin-app" hidden>
+    <!-- Barra superior -->
+    <header class="admin-topbar">
+      <div class="container topbar-inner">
+        <div>
+          <span class="topbar-eyebrow">Painel Administrativo</span>
+          <h1 id="admin-store-name">Brasa Urbana</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <a href="index.html" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+            Ver cardápio público &nearr;
+          </a>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-logout">
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navegação interna do Painel -->
+    <nav class="admin-tabs-bar">
+      <div class="container admin-tabs">
+        <button type="button" class="admin-tab active" data-tab="itens">
+          Itens do Cardápio (<span id="count-itens">0</span>)
+        </button>
+        <button type="button" class="admin-tab" data-tab="adicionais">
+          Adicionais (<span id="count-extras">0</span>)
+        </button>
+        <button type="button" class="admin-tab" data-tab="loja">
+          Dados da Loja
+        </button>
+      </div>
+    </nav>
+
+    <main class="container admin-main">
+      <!-- ==================== ABA 1: ITENS DO CARDÁPIO ==================== -->
+      <section class="tab-panel active" id="panel-itens">
+        <div class="panel-header">
+          <div>
+            <h2>Gerenciar Lanches e Produtos</h2>
+            <p>Alterações salvas aqui aparecem imediatamente para os clientes.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-novo-item">
+            + Cadastrar novo item
+          </button>
+        </div>
+
+        <!-- Filtros rápidos -->
+        <div class="admin-filters">
+          <input
+            type="search"
+            id="admin-search"
+            placeholder="Buscar item por nome..."
+            aria-label="Buscar item"
+          />
+          <select id="admin-filter-cat" aria-label="Filtrar por categoria">
+            <option value="all">Todas as categorias</option>
+          </select>
+        </div>
+
+        <!-- Lista de itens gerenciáveis -->
+        <div class="admin-items-list" id="admin-items-list"></div>
+      </section>
+
+      <!-- ==================== ABA 2: GERENCIAR ADICIONAIS ==================== -->
+      <section class="tab-panel" id="panel-adicionais" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Adicionais e Extras</h2>
+            <p>Estes extras aparecem automaticamente no simulador dos itens habilitados.</p>
+          </div>
+        </div>
+
+        <form class="extra-form-card" id="extra-form">
+          <input type="hidden" id="extra-id" />
+          <div class="extra-form-grid">
+            <div class="field">
+              <label for="extra-nome">Nome do adicional</label>
+              <input
+                type="text"
+                id="extra-nome"
+                placeholder="Ex.: Bacon crocante extra"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="extra-preco">Valor (R$)</label>
+              <input
+                type="number"
+                id="extra-preco"
+                step="0.50"
+                min="0"
+                placeholder="Ex.: 6.00"
+                required
+              />
+            </div>
+
+            <div class="extra-form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-save-extra">
+                Adicionar extra
+              </button>
+              <button type="button" class="btn btn-outline" id="btn-cancel-extra" hidden>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="extras-admin-list" id="extras-admin-list"></div>
+      </section>
+
+      <!-- ==================== ABA 3: DADOS DA LOJA ==================== -->
+      <section class="tab-panel" id="panel-loja" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Informações do Estabelecimento</h2>
+            <p>Atualize textos exibidos no topo do cardápio digital.</p>
+          </div>
+        </div>
+
+        <form class="store-form-card" id="store-form">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="cfg-nome">Nome da hamburgueria / lanchonete</label>
+              <input type="text" id="cfg-nome" required />
+            </div>
+
+            <div class="field">
+              <label for="cfg-tagline">Frase curta (subtítulo)</label>
+              <input type="text" id="cfg-tagline" required />
+            </div>
+
+            <div class="field">
+              <label for="cfg-endereco">Endereço exibido</label>
+              <input type="text" id="cfg-endereco" required />
+            </div>
+
+            <div class="field">
+              <label for="cfg-whatsapp">WhatsApp (somente números com DDI 55 + DDD)</label>
+              <input type="text" id="cfg-whatsapp" placeholder="5544999999999" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cfg-horario">Texto resumo do horário de funcionamento</label>
+            <input type="text" id="cfg-horario" required />
+          </div>
+
+          <div class="store-form-footer">
+            <button type="submit" class="btn btn-primary">
+              Salvar informações da loja
+            </button>
+
+            <button type="button" class="btn btn-outline" id="btn-reset-demo" hidden>
+              Restaurar cardápio padrão da demonstração
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= MODAL: CADASTRAR / EDITAR ITEM + LIVE PREVIEW ================= -->
+  <div class="modal-overlay" id="item-editor-modal" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <div class="modal-header">
+        <h2 id="editor-title">Cadastrar Novo Item</h2>
+        <button type="button" class="modal-close" id="editor-close" aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="editor-layout">
+        <!-- Coluna 1: Formulário guiado -->
+        <form id="item-editor-form" class="editor-form">
+          <input type="hidden" id="item-id" />
+
+          <div class="field">
+            <label for="item-nome">1. Nome do lanche ou produto *</label>
+            <input
+              type="text"
+              id="item-nome"
+              placeholder="Ex.: Brasa Bacon Duplo"
+              required
+            />
+            <small class="field-hint">Use um nome curto e fácil de ler no celular.</small>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="item-categoria">2. Categoria *</label>
+              <select id="item-categoria" required></select>
+            </div>
+
+            <div class="field">
+              <label for="item-preco">3. Preço (R$) *</label>
+              <input
+                type="number"
+                id="item-preco"
+                step="0.10"
+                min="0"
+                placeholder="34.90"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="item-desc">4. Descrição resumida (aparece no card) *</label>
+            <textarea
+              id="item-desc"
+              rows="2"
+              placeholder="Ex.: Blend 160g na brasa, cheddar cremoso, bacon crocante e maionese da casa."
+              required
+            ></textarea>
+            <small class="field-hint">Destaque o ponto forte do lanche em até 2 linhas.</small>
+          </div>
+
+          <div class="field">
+            <label for="item-ingredientes">5. Ingredientes completos (um por linha)</label>
+            <textarea
+              id="item-ingredientes"
+              rows="4"
+              placeholder="Pão brioche selado na manteiga&#10;Blend bovino 160g&#10;Queijo cheddar duplo"
+            ></textarea>
+            <small class="field-hint">Pressione Enter para separar cada ingrediente na lista.</small>
+          </div>
+
+          <!-- Upload com otimização automática de imagem -->
+          <div class="field">
+            <label for="item-foto-file">6. Foto do lanche (otimizada automaticamente)</label>
+            <input type="file" id="item-foto-file" accept="image/*" />
+            <small class="field-hint" id="photo-compression-info">
+              Escolha uma foto da galeria: o sistema ajusta o tamanho automaticamente para carregar rápido no 4G.
+            </small>
+            <input type="hidden" id="item-foto-url" />
+          </div>
+
+          <!-- Selos de destaque -->
+          <div class="field">
+            <label>7. Selos de destaque (opcional)</label>
+            <div class="badges-selector" id="badges-selector">
+              <label class="badge-check"><input type="checkbox" value="Mais Pedido" /> Mais Pedido</label>
+              <label class="badge-check"><input type="checkbox" value="Promoção" /> Promoção</label>
+              <label class="badge-check"><input type="checkbox" value="Novidade" /> Novidade</label>
+              <label class="badge-check"><input type="checkbox" value="Artesanal" /> Artesanal</label>
+              <label class="badge-check"><input type="checkbox" value="Vegetariano" /> Vegetariano</label>
+              <label class="badge-check"><input type="checkbox" value="Picante" /> Picante</label>
+            </div>
+          </div>
+
+          <!-- Opções de extras e disponibilidade -->
+          <div class="switches-group">
+            <label class="switch-row">
+              <input type="checkbox" id="item-permite-extras" checked />
+              <span>Permitir que o cliente simule adicionais neste item</span>
+            </label>
+
+            <label class="switch-row">
+              <input type="checkbox" id="item-esgotado" />
+              <span>Marcar como <strong>Esgotado</strong> (indisponível no momento)</span>
+            </label>
+          </div>
+
+          <div class="editor-actions">
+            <button type="button" class="btn btn-outline" id="editor-cancel">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar e publicar agora</button>
+          </div>
+        </form>
+
+        <!-- Coluna 2: Pré-visualização em tempo real -->
+        <aside class="preview-pane">
+          <span class="preview-label">Pré-visualização na tela do cliente</span>
+          <p class="preview-sub">Veja como o card vai aparecer antes de salvar:</p>
+
+          <div class="live-card" id="live-preview-card">
+            <div class="live-card-info">
+              <div class="live-badges" id="prev-badges"></div>
+              <h3 id="prev-nome">Nome do Lanche</h3>
+              <p id="prev-desc">A descrição resumida do seu lanche aparecerá aqui...</p>
+              <strong class="live-price" id="prev-preco">R$ 0,00</strong>
+            </div>
+            <div class="live-thumb">
+              <img id="prev-img" src="" alt="Pré-visualização" hidden />
+              <span id="prev-no-img">Sem foto</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL DE CONFIRMAÇÃO DE EXCLUSÃO ================= -->
+  <div class="modal-overlay" id="confirm-modal" aria-hidden="true">
+    <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">Confirmar exclusão</h3>
+      <p id="confirm-text">Tem certeza que deseja excluir este item permanentemente?</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-outline" id="confirm-cancel">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Sim, excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificação flutuante (Toast) -->
+  <div class="toast" id="admin-toast" role="status" aria-live="polite"></div>
+</body>
+</html>
